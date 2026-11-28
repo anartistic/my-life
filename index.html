@@ -96,6 +96,11 @@ h1 em{font-style:normal;color:var(--accent)}
 .add input{flex:1;min-width:0;border:0;background:transparent;padding:10px 0;font-size:1rem;font-weight:700}
 .add input::placeholder{color:var(--muted);font-weight:600}
 .add input:focus{outline:none}
+.mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--raise);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.mic[hidden]{display:none}
+.mic[aria-pressed="true"]{background:var(--late);color:#fff;animation:micpulse 1.1s ease-in-out infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--late) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mic[aria-pressed="true"]{animation:none}}
 .add[hidden],.preview[hidden],.chips[hidden]{display:none}
 .preview{margin:0 0 0 16px;font-size:.84rem;color:var(--accent);font-weight:800;min-height:1.2em}
 .btn{font-family:var(--display);font-weight:600;font-size:.98rem;padding:11px 18px;border-radius:16px;border:0;background:var(--surface);cursor:pointer;box-shadow:0 4px 0 var(--line)}
@@ -305,6 +310,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     <div class="chips" id="chips" role="group" aria-label="Filtres"></div>
     <form class="add" id="addForm">
       <input id="addTitle" type="text" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" autocomplete="off">
+      <button class="mic" id="micBtn" type="button" aria-label="Dicter une tâche, une note ou un ordre" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="btn primary" id="addBtn" type="submit">Ajouter</button>
     </form>
     <p class="preview" id="addPreview" aria-live="polite"></p>
@@ -810,6 +816,33 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
       S.db.collection('cards').add({title:o.title.slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),project:'',due:o.due,plan:o.plan,time:'',why:'',kind:'tache',action:'',decision:'',state:'ouvert',col:'semaine',prio:o.prio,effort:'',link:'',source:'Ajouté par moi',createdAt:now,updatedAt:now})
         .then(null,function(){S.flash="La tâche n'a pas pu être ajoutée. Réessaie dans un instant.";i.value=raw;render();});
     });
+
+    /* dictation: speak a task, a note ("note ...") or an order for Claude ("Claude, ...") */
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('micBtn');
+    if(SR&&mic){
+      mic.hidden=false;var rec=null,heard='';
+      function stop(){mic.setAttribute('aria-pressed','false');i.placeholder='Ajouter une tâche…';rec=null;}
+      function file(text){
+        var raw=text.trim();if(!raw)return;
+        if(!S.db){i.value=raw;return;}
+        var now=new Date().toISOString(),base={project:'',due:'',plan:'',time:'',why:'',kind:'tache',action:'',decision:'',state:'ouvert',col:'',prio:'',effort:'',link:'',createdAt:now,updatedAt:now},card,said;
+        var mNote=raw.match(/^note[\s,:]+(.+)$/i),mCl=raw.match(/^(?:dis à |demande à )?claude[\s,:]+(.+)$/i);
+        function cap(t){return t.charAt(0).toUpperCase()+t.slice(1);}
+        if(mCl){card=Object.assign(base,{title:cap(mCl[1]).slice(0,300),area:'Perso',kind:'attente',col:'attente',why:"Ordre pour Claude : il s'en occupe à son prochain passage.",source:'Ordre pour Claude'});said='Ordre noté pour Claude';}
+        else if(mNote){card=Object.assign(base,{title:cap(mNote[1]).slice(0,300),area:S.filter!=='Tout'?S.filter:'Perso',project:'Note',col:'tard',source:'Note vocale'});said='Note gardée';}
+        else{var o=parseAdd(raw);if(!o.title)return;card=Object.assign(base,{title:cap(o.title).slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),due:o.due,plan:o.plan,prio:o.prio,col:'semaine',source:'Dicté'});said='Tâche ajoutée'+(describe(o)?' · '+describe(o):'');}
+        i.value='';pv.textContent='';
+        S.db.collection('cards').add(card).then(function(){showToast(said+' : « '+card.title+' »');},function(){S.flash="Ça n'a pas pu être enregistré. Réessaie dans un instant.";i.value=raw;render();});
+      }
+      mic.addEventListener('click',function(){
+        if(rec){rec.stop();return;}
+        heard='';rec=new SR();rec.lang='fr-CA';rec.interimResults=true;rec.maxAlternatives=1;
+        rec.onresult=function(e){var t='';for(var k=0;k<e.results.length;k++)t+=e.results[k][0].transcript;heard=t;i.value=t;var o=parseAdd(t);pv.textContent=t.trim()?describe(o):'';};
+        rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed')showToast("Le micro est bloqué. Autorise-le dans les réglages du navigateur.");else if(e.error==='no-speech')showToast("Je n'ai rien entendu. Réessaie.");};
+        rec.onend=function(){var t=heard;stop();file(t);};
+        try{rec.start();mic.setAttribute('aria-pressed','true');i.value='';i.placeholder='Je t\'écoute…';}catch(err){stop();}
+      });
+    }
   })();
 
   /* focus mode: one task, one timer */
