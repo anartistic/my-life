@@ -1,5 +1,5 @@
 /* Keeps the app shell available when the network drops. Data requests always go to the network. */
-const SHELL='iml-shell-v4';
+const SHELL='iml-shell-v5';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(['./','supabase.js','manifest.webmanifest','icon-192.png'])).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==SHELL).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
