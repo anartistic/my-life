@@ -96,6 +96,13 @@ h1 em{font-style:normal;color:var(--accent)}
 .add input{flex:1;min-width:0;border:0;background:transparent;padding:10px 0;font-size:1rem;font-weight:700}
 .add input::placeholder{color:var(--muted);font-weight:600}
 .add input:focus{outline:none}
+.toclaude{position:fixed;z-index:30;top:calc(12px + env(safe-area-inset-top,0px));right:12px;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;background:#d97757;color:#fff;font-family:var(--display);font-weight:600;font-size:.92rem;text-decoration:none;box-shadow:0 3px 0 #a9553a}
+.toclaude:active{transform:translateY(2px);box-shadow:0 1px 0 #a9553a}
+@media (max-width:640px){
+  .toclaude{top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));right:14px;width:54px;height:54px;padding:0;justify-content:center;border-radius:50%}
+  .toclaude svg{width:24px;height:24px}
+  .toclaude span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
 .mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--raise);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .mic[hidden]{display:none}
 .mic[aria-pressed="true"]{background:var(--late);color:#fff;animation:micpulse 1.1s ease-in-out infinite}
@@ -245,7 +252,7 @@ h2 small{font-family:var(--body);font-size:.82rem;font-weight:800;color:var(--mu
 /* phone: the question first, big targets, everything within thumb reach */
 button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @media (max-width:640px){
-  .wrap{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(104px + env(safe-area-inset-bottom,0px));gap:14px}
+  .wrap{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(150px + env(safe-area-inset-bottom,0px));gap:14px}
   .brand{display:none}
   #status{order:0}#view{order:1}.tools{order:2}
   nav{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
@@ -305,6 +312,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="wrap">
   <p class="brand">It's My Life</p>
+  <a class="toclaude" id="toClaude" href="https://claude.ai/new" target="_blank" rel="noopener" aria-label="Ouvrir Claude (le texte tapé dans « Ajouter » est envoyé comme message)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="currentColor"/></svg><span>Claude</span></a>
   <nav id="nav" aria-label="Vues"></nav>
   <div class="tools" id="tools">
     <div class="chips" id="chips" role="group" aria-label="Filtres"></div>
@@ -817,6 +825,9 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
         .then(null,function(){S.flash="La tâche n'a pas pu être ajoutée. Réessaie dans un instant.";i.value=raw;render();});
     });
 
+    /* shortcut to Claude: whatever is typed in the bar goes along as the first message */
+    var tc=document.getElementById('toClaude');
+    if(tc)tc.addEventListener('click',function(){var t=i.value.trim();tc.href=t?'https://claude.ai/new?q='+encodeURIComponent(t):'https://claude.ai/new';});
     /* dictation: speak a task, a note ("note ...") or an order for Claude ("Claude, ...") */
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('micBtn');
     if(SR&&mic){
