@@ -943,7 +943,8 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
       if(r.stage==='verifier'&&ok('v'+rc.id)){
         var link=str(rc.link)||'https://mail.google.com/mail/u/0/#drafts';
         return{key:'v'+rc.id,kind:'Vérifie ma réponse à '+who,text:str(r.subject)||str(rc.title),draft:str(r.draft),card:rc,answers:[
-          {label:"C'est bon, j'ouvre Gmail pour l'envoyer",main:true,fn:(function(set,url,card){return function(){window.open(url,'_blank','noopener');set({stage:'valide'}).then(function(){save(card.id,{state:'fait',col:'fait'});});};})(setR,link,rc)},
+          {label:'Parfait, mets-le en brouillon dans Gmail',main:true,fn:function(){setR({stage:'approuve'});showToast('Approuvé : je le mets dans tes brouillons Gmail au prochain passage');}},
+          {label:"Je le copie et je l'envoie moi-même",fn:(function(set,url,text,card){return function(){var go=function(){window.open(url,'_blank','noopener');set({stage:'valide'}).then(function(){save(card.id,{state:'fait',col:'fait'});});};if(navigator.clipboard)navigator.clipboard.writeText(text).then(function(){showToast('Texte copié : colle-le dans ta réponse');go();},go);else go();};})(setR,link,str(r.draft),rc)},
           {label:'Je réponds moi-même',fn:function(){setR({stage:'ignore'});}}],
           onText:(function(set){return function(t){set({stage:'attente_brouillon',feedback:t.slice(0,800)});showToast('Noté, je corrige le brouillon au prochain passage');};})(setR),textPh:'Ou dis-moi quoi changer'};
       }
