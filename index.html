@@ -98,10 +98,10 @@ h1 em{font-style:normal;color:var(--accent)}
 .add input:focus{outline:none}
 .toclaude{position:fixed;z-index:30;top:calc(12px + env(safe-area-inset-top,0px));right:12px;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;background:#d97757;color:#fff;font-family:var(--display);font-weight:600;font-size:.92rem;text-decoration:none;box-shadow:0 3px 0 #a9553a}
 .toclaude:active{transform:translateY(2px);box-shadow:0 1px 0 #a9553a}
+.toclaude-in{display:none}
 @media (max-width:640px){
-  .toclaude{top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));right:14px;width:54px;height:54px;padding:0;justify-content:center;border-radius:50%}
-  .toclaude svg{width:24px;height:24px}
-  .toclaude span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .toclaude{display:none}
+  .toclaude-in{flex:none;width:46px;height:46px;border-radius:50%;background:#d97757;color:#fff;display:grid;place-items:center;box-shadow:0 3px 0 #a9553a}
 }
 .mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--raise);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .mic[hidden]{display:none}
@@ -149,6 +149,7 @@ h2 small{font-family:var(--body);font-size:.82rem;font-weight:800;color:var(--mu
 .tag{font-size:.84rem;color:var(--muted);font-weight:700}
 .tag.ok{color:var(--ok-deep)}
 .under{padding-left:46px;display:flex;flex-direction:column;gap:10px}
+.draftbox{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.45;background:var(--raise);border-radius:16px;padding:12px 14px;max-height:46vh;overflow:auto}
 .proposal{margin:0;font-size:.95rem;overflow-wrap:anywhere;background:var(--accent-soft);border-radius:16px;padding:10px 14px}
 .detail{display:flex;flex-direction:column;gap:10px}
 .detail p{margin:0;font-size:.92rem;color:var(--muted);overflow-wrap:anywhere}
@@ -252,7 +253,7 @@ h2 small{font-family:var(--body);font-size:.82rem;font-weight:800;color:var(--mu
 /* phone: the question first, big targets, everything within thumb reach */
 button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @media (max-width:640px){
-  .wrap{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(150px + env(safe-area-inset-bottom,0px));gap:14px}
+  .wrap{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(104px + env(safe-area-inset-bottom,0px));gap:14px}
   .brand{display:none}
   #status{order:0}#view{order:1}.tools{order:2}
   nav{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
@@ -319,6 +320,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     <form class="add" id="addForm">
       <input id="addTitle" type="text" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" autocomplete="off">
       <button class="mic" id="micBtn" type="button" aria-label="Dicter une tâche, une note ou un ordre" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <a class="toclaude-in" href="https://claude.ai/new" target="_blank" rel="noopener" aria-label="Ouvrir Claude (le texte tapé est copié pour le coller)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="currentColor"/></svg></a>
       <button class="btn primary" id="addBtn" type="submit">Ajouter</button>
     </form>
     <p class="preview" id="addPreview" aria-live="polite"></p>
@@ -502,7 +504,9 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
   function num(v){return typeof v==='number'&&isFinite(v)&&v>0?Math.floor(v):0;}
   function isEvent(c){return c.kind==='evenement';}
   function hasChoices(c){return Array.isArray(c.choices)&&c.choices.length>0;}
-  function asking(c){return (!!c.action||hasChoices(c))&&!c.decision&&c.state!=='fait'&&!isEvent(c);}
+  function replyOf(c){var r=c&&c.reply;return r&&typeof r==='object'&&!Array.isArray(r)?r:null;}
+  function replyOpen(c){var r=replyOf(c);return !!r&&(r.stage==='questions'||r.stage==='verifier')&&c.state!=='fait'&&c.state!=='abandon';}
+  function asking(c){return !replyOf(c)&&(!!c.action||hasChoices(c))&&!c.decision&&c.state!=='fait'&&!isEvent(c);}
   function view(){var h=location.hash.replace('#','');return VIEWS.some(function(v){return v[0]===h;})?h:'aujourdhui';}
   function inFilter(c){return S.filter==='Tout'||c.area===S.filter;}
   function today(){return iso(new Date());}
@@ -826,8 +830,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     });
 
     /* shortcut to Claude: whatever is typed in the bar goes along as the first message */
-    var tc=document.getElementById('toClaude');
-    if(tc)tc.addEventListener('click',function(){var t=i.value.trim();if(t&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){showToast('Texte copié : colle-le dans Claude');},function(){});}});
+    document.querySelectorAll('#toClaude,.toclaude-in').forEach(function(tc){tc.addEventListener('click',function(){var t=i.value.trim();if(t&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){showToast('Texte copié : colle-le dans Claude');},function(){});}});});
     /* dictation: speak a task, a note ("note ...") or an order for Claude ("Claude, ...") */
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('micBtn');
     if(SR&&mic){
@@ -923,6 +926,28 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     var st=moodToday().s;
     if(S.loaded&&!st&&ok('stress'))return{key:'stress',kind:'Avant de commencer',text:'Ton niveau de stress, là ?',answers:[
       {label:'Bas',fn:function(){setMood('s','bas');}},{label:'Moyen',fn:function(){setMood('s','moyen');}},{label:'Haut',fn:function(){setMood('s','haut');}}]};
+    var reps=o.filter(replyOpen).sort(byUrgency);
+    for(var ri=0;ri<reps.length;ri++){
+      var rc=reps[ri],r=replyOf(rc),who=str(r.to)||'ce courriel';
+      var setR=(function(card,cur){return function(p){var n=Object.assign({},cur,p);return save(card.id,{reply:n}).then(render);};})(rc,r);
+      if(r.stage==='questions'){
+        var ans=(r.answers&&typeof r.answers==='object')?r.answers:{},qs2=Array.isArray(r.questions)?r.questions:[];
+        var pend=qs2.filter(function(x){return x&&str(x.id)&&!str(ans[x.id]);}),qq=pend[0];
+        if(!qq){if(ok('rq'+rc.id)){S.passed['rq'+rc.id]=true;setR({stage:'attente_brouillon'});}continue;}
+        if(!ok('r'+rc.id+qq.id))continue;
+        var answerWith=(function(qid,cur,left,set){return function(v){var a=Object.assign({},cur);a[qid]=v.slice(0,500);set(left>1?{answers:a}:{answers:a,stage:'attente_brouillon'});};})(qq.id,ans,pend.length,setR);
+        var RA=(Array.isArray(qq.options)?qq.options:[]).slice(0,4).map(function(op,ix){return{label:str(op),main:ix===0,fn:(function(v){return function(){answerWith(v);};})(str(op))};});
+        RA.push({label:'Pas besoin de répondre',fn:function(){setR({stage:'ignore'});}});
+        return{key:'r'+rc.id+qq.id,kind:'Pour répondre à '+who+(qs2.length>1?' · question '+(qs2.length-pend.length+1)+' sur '+qs2.length:''),text:str(qq.q),sub:str(r.summary),card:rc,answers:RA,onText:answerWith,textPh:'Ou écris ta réponse'};
+      }
+      if(r.stage==='verifier'&&ok('v'+rc.id)){
+        var link=str(rc.link)||'https://mail.google.com/mail/u/0/#drafts';
+        return{key:'v'+rc.id,kind:'Vérifie ma réponse à '+who,text:str(r.subject)||str(rc.title),draft:str(r.draft),card:rc,answers:[
+          {label:"C'est bon, j'ouvre Gmail pour l'envoyer",main:true,fn:(function(set,url,card){return function(){window.open(url,'_blank','noopener');set({stage:'valide'}).then(function(){save(card.id,{state:'fait',col:'fait'});});};})(setR,link,rc)},
+          {label:'Je réponds moi-même',fn:function(){setR({stage:'ignore'});}}],
+          onText:(function(set){return function(t){set({stage:'attente_brouillon',feedback:t.slice(0,800)});showToast('Noté, je corrige le brouillon au prochain passage');};})(setR),textPh:'Ou dis-moi quoi changer'};
+      }
+    }
     var asks=o.filter(asking).sort(byUrgency);
     for(var i=0;i<asks.length;i++){var c=asks[i];if(!ok('a'+c.id))continue;
       A=hasChoices(c)?c.choices.slice(0,4).map(function(lab,ix){return{label:str(lab),main:ix===0,fn:function(){save(c.id,{choice:str(lab),decision:'oui',col:'encours'}).then(render);}};}):[{label:'Oui, fais-le',main:true,fn:function(){save(c.id,{decision:'oui',col:'encours'}).then(render);}}];
@@ -967,6 +992,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     d.appendChild(el('p','kind',q.kind));
     d.appendChild(el('span','title',q.text));
     if(q.card)d.appendChild(metaLine(q.card,false,colOf(q.card),false));
+    if(q.draft)d.appendChild(el('div','draftbox',q.draft));
     if(q.sub)d.appendChild(el('p','hint',q.sub));
     else if(q.card&&q.card.why)d.appendChild(el('p','hint',str(q.card.why)));
     var off=!S.db||(q.card&&!!busy[q.card.id]),g=el('div','choices');
@@ -977,11 +1003,11 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
     var sk=el('button','skip',q.key==='stress'?'plus tard':'passer');sk.type='button';
     sk.addEventListener('click',function(){S.passed[q.key]=true;render();});g.appendChild(sk);
     d.appendChild(g);
-    if(q.brain||q.note){
-      var f=el('form','askrow'),i=el('input');i.type='text';i.id='qa-'+q.key;i.placeholder=q.brain?'Ou écris ta réponse':'Ou dis-moi quoi changer';i.setAttribute('aria-label',q.brain?'Réponse libre':'Modification demandée');i.disabled=off;
+    if(q.brain||q.note||q.onText){
+      var f=el('form','askrow'),i=el('input');i.type='text';i.id='qa-'+q.key;i.placeholder=q.textPh||(q.brain?'Ou écris ta réponse':'Ou dis-moi quoi changer');i.setAttribute('aria-label',q.brain?'Réponse libre':'Modification demandée');i.disabled=off;
       var sb=el('button','mini','Envoyer');sb.type='submit';sb.disabled=off;f.appendChild(i);f.appendChild(sb);
       f.addEventListener('submit',function(ev){ev.preventDefault();var t=i.value.trim();if(!t)return;i.value='';
-        if(q.brain)saveQ(q.brain.id,{answer:t.slice(0,800)});else save(q.note.id,{note:t.slice(0,500),decision:'modifier',col:'encours'}).then(render);});
+        if(q.onText)q.onText(t);else if(q.brain)saveQ(q.brain.id,{answer:t.slice(0,800)});else save(q.note.id,{note:t.slice(0,500),decision:'modifier',col:'encours'}).then(render);});
       d.appendChild(f);
     }
     return d;
