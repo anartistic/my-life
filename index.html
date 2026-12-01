@@ -1020,8 +1020,8 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
       e.preventDefault();var raw=i.value.trim();if(!raw||!S.db)return;
       var o=parseAdd(raw);if(!o.title)return;
       var now=new Date().toISOString();i.value='';pv.textContent='';
-      S.db.collection('cards').add({title:o.title.slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),project:'',due:o.due,plan:o.plan,time:'',why:'',kind:'tache',action:'',decision:'',state:'ouvert',col:'semaine',prio:o.prio,effort:'',link:'',source:'Ajouté par moi',createdAt:now,updatedAt:now})
-        .then(null,function(){S.flash="La tâche n'a pas pu être ajoutée. Réessaie dans un instant.";i.value=raw;render();});
+      S.db.collection('cards').add({title:o.title.slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),project:'',due:o.due,plan:o.plan,time:'',why:'',kind:'tache',action:'',decision:'',state:'ouvert',col:'',prio:o.prio,effort:'',link:'',source:'Ajouté par moi',createdAt:now,updatedAt:now})
+        .then(function(){showToast((o.plan||o.due)?'Tâche ajoutée · '+describe(o):'Tâche ajoutée dans « À trier »');},function(){S.flash="La tâche n'a pas pu être ajoutée. Réessaie dans un instant.";i.value=raw;render();});
     });
 
     /* shortcut to Claude: whatever is typed in the bar goes along as the first message */
@@ -1039,7 +1039,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
         function cap(t){return t.charAt(0).toUpperCase()+t.slice(1);}
         if(mCl){card=Object.assign(base,{title:cap(mCl[1]).slice(0,300),area:'Perso',kind:'attente',col:'attente',why:"Ordre pour Claude : il s'en occupe à son prochain passage.",source:'Ordre pour Claude'});said='Ordre noté pour Claude';}
         else if(mNote){card=Object.assign(base,{title:cap(mNote[1]).slice(0,300),area:S.filter!=='Tout'?S.filter:'Perso',project:'Note',col:'tard',source:'Note vocale'});said='Note gardée';}
-        else{var o=parseAdd(raw);if(!o.title)return;card=Object.assign(base,{title:cap(o.title).slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),due:o.due,plan:o.plan,prio:o.prio,col:'semaine',source:'Dicté'});said='Tâche ajoutée'+(describe(o)?' · '+describe(o):'');}
+        else{var o=parseAdd(raw);if(!o.title)return;card=Object.assign(base,{title:cap(o.title).slice(0,300),area:o.area||(S.filter!=='Tout'?S.filter:'Travail'),due:o.due,plan:o.plan,prio:o.prio,col:'',source:'Dicté'});said=describe(o)?'Tâche ajoutée · '+describe(o):'Tâche ajoutée dans « À trier »';}
         i.value='';pv.textContent='';
         S.db.collection('cards').add(card).then(function(){showToast(said+' : « '+card.title+' »');},function(){S.flash="Ça n'a pas pu être enregistré. Réessaie dans un instant.";i.value=raw;render();});
       }
