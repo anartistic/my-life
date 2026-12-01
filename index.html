@@ -1554,6 +1554,14 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
   var AREAS=['Perso','Famille','Travail'];
   var H={open:false,text:'',files:[],date:'',area:'Perso',busy:false,listening:false,entries:[]};
   var db=null,files=null,rec=null,base='';
+  var pont=null; /* relais Google Apps Script (meta/pont : {url, token}) : copie aussi chaque photo dans le Drive */
+  function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'');};r.onerror=rej;r.readAsDataURL(blob);});}
+  function toDrive(f,date){
+    if(!pont||!pont.url||!pont.token)return Promise.resolve(null);
+    return b64(f).then(function(d){
+      return fetch(pont.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:pont.token,date:date,name:f.name,type:f.type||'',b64:d})});
+    }).then(function(r){return r.json();}).then(function(j){return j&&j.ok?{driveId:j.id,driveUrl:j.url}:null;}).catch(function(){return null;});
+  }
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
   function pad(n){return(n<10?'0':'')+n;}
   function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
@@ -1646,7 +1654,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
       var n=i+1;setBusyLabel('Envoi de la photo '+n+' sur '+list.length+'…');
       return shrink(list[i].file).then(function(f){
         var path=folder+pad(n)+'-'+slug(f.name);
-        return files.upload(path,f).then(function(){out.push({path:path,name:f.name,type:f.type||'',size:f.size});i++;return next();});
+        return files.upload(path,f).then(function(){return toDrive(f,H.date);}).then(function(d){out.push(Object.assign({path:path,name:f.name,type:f.type||'',size:f.size},d||{}));i++;return next();});
       });
     }
     var now=new Date().toISOString();
@@ -1730,6 +1738,7 @@ button,a,select,input{touch-action:manipulation;-webkit-tap-highlight-color:tran
   if(window.claude&&window.claude.use){
     window.claude.use('db').then(function(d){
       if(!d)return;db=d;fab.hidden=false;
+      d.doc('meta/pont').onSnapshot(function(x){pont=x.exists?(x.data()||null):null;},function(){});
       d.collection('journal').onSnapshot(function(snap){
         H.entries=snap.docs.map(function(x){return x.data()||{};}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
         if(!H.busy)render();
